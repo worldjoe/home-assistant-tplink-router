@@ -46,6 +46,7 @@ from .const import (
     DEFAULT_OFFLINE_TIMEOUT,
 )
 from .utils import safe_call, is_retryable_error
+from .parental_controls import reconcile_unknown_devices, supports_unknown_profile
 
 
 def supports_led_control(router: AbstractRouter) -> bool:
@@ -234,6 +235,7 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
             blocked_devices: list[BlockedDevice] | None = None,
     ) -> None:
         self.router = router
+        self._unknown_profile_enabled = supports_unknown_profile(router, firmware.model)
         # ConfigEntry.entry_id (not the flow unique_id / LAN MAC). Used in entity
         # unique_ids and as config_entry_id for device-registry lookups.
         self.unique_id = unique_id
@@ -437,9 +439,8 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
             poll_ac_status = (
                 self._access_control_poll_count % ACCESS_CONTROL_STATUS_POLL_EVERY == 1
             )
-            return TPLinkRouterCoordinator.request(
-                self.router,
-                lambda: collect_status(
+            def collect():
+                result = collect_status(
                     self.router,
                     self.lte_status,
                     self.serving_cells,
@@ -454,8 +455,16 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                     self.access_control,
                     self.blocked_devices,
                     poll_access_control_status=poll_ac_status,
-                ),
-            )
+                )
+                if self._unknown_profile_enabled:
+                    safe_call(
+                        lambda: reconcile_unknown_devices(self.router),
+                        self.logger,
+                        "assign unprofiled devices to Unknown parental controls",
+                    )
+                return result
+
+            return TPLinkRouterCoordinator.request(self.router, collect)
 
         for attempt in range(retries):
             if self._should_stop_polling():

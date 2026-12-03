@@ -85,6 +85,7 @@ def _bare_coordinator(**overrides):
     coord = TPLinkRouterCoordinator.__new__(TPLinkRouterCoordinator)
     coord.hass = FakeHass()
     coord.router = router
+    coord._unknown_profile_enabled = False
     coord.retries = 3
     coord.backoff_seconds = 0
     coord.scan_pause_minutes = DEFAULT_SCAN_PAUSE
@@ -534,6 +535,23 @@ def test_coordinator_poll_led_failure_stops_further_led_polls():
     asyncio.run(coord._async_update_data())
     assert coord.led_status is None
     assert router.led_calls == 1
+
+
+def test_parental_assignment_failure_is_logged_and_retried_on_next_poll(caplog):
+    router = FakeSG108ERouter()
+    router.authorize = Mock()
+    router.logout = Mock()
+    coord, _ = _bare_coordinator(router=router, _unknown_profile_enabled=True)
+    with patch(
+        "custom_components.tplink_router.coordinator.reconcile_unknown_devices",
+        side_effect=[RuntimeError("profile full"), 1],
+    ) as reconcile:
+        with caplog.at_level(logging.WARNING):
+            asyncio.run(coord._async_update_data())
+            asyncio.run(coord._async_update_data())
+    assert reconcile.call_count == 2
+    assert "profile full" in caplog.text
+    assert coord.status == "STATUS_OK"
 
 
 def test_coordinator_set_led_calls_api_without_updating_local_state():
