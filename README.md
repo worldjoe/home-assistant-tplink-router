@@ -204,9 +204,7 @@ You can get the ID from the URL when you visit the tplink device page
 
 Have [HACS](https://hacs.xyz/) installed, this will allow you to update easily.
 
-<a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=AlexandrErohin&repository=home-assistant-tplink-router&category=integration" target="_blank"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open your Home Assistant instance and open a repository inside the Home Assistant Community Store." /></a>
-
-or go to <b>Hacs</b> and search for `TP-Link Router`.
+In HACS, add `https://github.com/worldjoe/home-assistant-tplink-router` as a custom repository with the **Integration** type. Find and download `TP-Link Router`, then restart Home Assistant. This fork requires Home Assistant 2026.8.0 or newer for installation through HACS.
 
 ### Manual
 
