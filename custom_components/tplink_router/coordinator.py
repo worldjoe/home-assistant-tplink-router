@@ -233,9 +233,11 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
             led_status: bool | None = None,
             access_control: AccessControlStatus | None = None,
             blocked_devices: list[BlockedDevice] | None = None,
+            parental_excluded_macs: set[str] | None = None,
     ) -> None:
         self.router = router
         self._unknown_profile_enabled = supports_unknown_profile(router, firmware.model)
+        self.parental_excluded_macs = parental_excluded_macs or set()
         # ConfigEntry.entry_id (not the flow unique_id / LAN MAC). Used in entity
         # unique_ids and as config_entry_id for device-registry lookups.
         self.unique_id = unique_id
@@ -458,7 +460,7 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                 )
                 if self._unknown_profile_enabled:
                     safe_call(
-                        lambda: reconcile_unknown_devices(self.router),
+                        lambda: reconcile_unknown_devices(self.router, self.parental_excluded_macs),
                         self.logger,
                         "assign unprofiled devices to Unknown parental controls",
                     )

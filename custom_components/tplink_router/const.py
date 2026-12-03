@@ -11,6 +11,7 @@ CONF_SCAN_RETRIES = "scan_retries"
 CONF_SCAN_BACKOFF = "scan_backoff"
 CONF_SCAN_PAUSE = "scan_pause"
 CONF_OFFLINE_TIMEOUT = "offline_timeout"
+CONF_PARENTAL_EXCLUDED_MACS = "parental_excluded_macs"
 DEFAULT_USER = "admin"
 DEFAULT_HOST = "http://192.168.0.1"
 DEFAULT_SCAN_RETRIES = 3

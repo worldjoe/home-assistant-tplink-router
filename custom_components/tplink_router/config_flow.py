@@ -12,9 +12,10 @@ from .const import (
     CONF_SCAN_RETRIES, CONF_SCAN_BACKOFF,
     CONF_SCAN_PAUSE, CONF_OFFLINE_TIMEOUT, DEFAULT_SCAN_RETRIES, DEFAULT_SCAN_BACKOFF,
     DEFAULT_SCAN_PAUSE, DEFAULT_OFFLINE_TIMEOUT, MAX_SCAN_RETRIES, MAX_SCAN_BACKOFF,
-    MAX_SCAN_PAUSE, MAX_OFFLINE_TIMEOUT,
+    MAX_SCAN_PAUSE, MAX_OFFLINE_TIMEOUT, CONF_PARENTAL_EXCLUDED_MACS,
 )
 from .coordinator import TPLinkRouterCoordinator
+from .parental_controls import parse_excluded_macs
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
@@ -41,6 +42,14 @@ OFFLINE_TIMEOUT_SCHEMA = vol.All(
     vol.Coerce(int),
     vol.Range(min=0, max=MAX_OFFLINE_TIMEOUT),
 )
+
+
+def _exclusion_errors(data: dict[str, Any]) -> dict[str, str]:
+    try:
+        parse_excluded_macs(data.get(CONF_PARENTAL_EXCLUDED_MACS, ""))
+    except ValueError:
+        return {CONF_PARENTAL_EXCLUDED_MACS: "invalid_mac"}
+    return {}
 
 
 def _user_schema(data: dict[str, Any] | None = None) -> vol.Schema:
@@ -127,7 +136,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_custom(self, user_input=None):
         """Handle functional customization options after a successful auth."""
-        if user_input is not None:
+        data = user_input if user_input is not None else self.data_initial
+        errors = _exclusion_errors(data) if user_input is not None else {}
+        if user_input is not None and not errors:
             data = {**self.data_initial, **user_input}
             return self.async_create_entry(title=data[CONF_HOST], data=data)
 
@@ -137,31 +148,38 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 {
                     vol.Required(
                         CONF_SUPPORT_VPN,
-                        default=self.data_initial.get(CONF_SUPPORT_VPN, True),
+                        default=data.get(CONF_SUPPORT_VPN, True),
                     ): cv.boolean,
                     vol.Required(
                         CONF_SUPPORT_TRACKER,
-                        default=self.data_initial.get(CONF_SUPPORT_TRACKER, True),
+                        default=data.get(CONF_SUPPORT_TRACKER, True),
                     ): cv.boolean,
                     vol.Required(
                         CONF_TRACKER_AS_DEVICE,
-                        default=self.data_initial.get(CONF_TRACKER_AS_DEVICE, False),
+                        default=data.get(CONF_TRACKER_AS_DEVICE, False),
                     ): cv.boolean,
                     vol.Required(
                         CONF_SUPPORT_MESH_CLIENTS,
-                        default=self.data_initial.get(CONF_SUPPORT_MESH_CLIENTS, False),
+                        default=data.get(CONF_SUPPORT_MESH_CLIENTS, False),
                     ): cv.boolean,
                     vol.Required(
                         CONF_SUPPORT_DHCP_RESERVATIONS,
-                        default=self.data_initial.get(CONF_SUPPORT_DHCP_RESERVATIONS, True),
+                        default=data.get(CONF_SUPPORT_DHCP_RESERVATIONS, True),
                     ): cv.boolean,
                     vol.Required(
                         CONF_SUPPORT_SERVING_CELLS,
-                        default=self.data_initial.get(CONF_SUPPORT_SERVING_CELLS, False),
+                        default=data.get(CONF_SUPPORT_SERVING_CELLS, False),
                     ): cv.boolean,
+                    vol.Optional(
+                        CONF_PARENTAL_EXCLUDED_MACS,
+                        description={
+                            "suggested_value": data.get(CONF_PARENTAL_EXCLUDED_MACS, "")
+                        },
+                    ): cv.string,
                 },
                 extra=vol.ALLOW_EXTRA,
             ),
+            errors=errors,
         )
 
     @staticmethod
@@ -173,10 +191,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class OptionsFlow(config_entries.OptionsFlowWithConfigEntry):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        errors = {}
+        errors = _exclusion_errors(user_input) if user_input is not None else {}
         data = user_input or self.config_entry.data
 
-        if user_input is not None:
+        if user_input is not None and not errors:
             try:
                 router = await TPLinkRouterCoordinator.get_client(
                     hass=self.hass,
@@ -238,6 +256,12 @@ class OptionsFlow(config_entries.OptionsFlowWithConfigEntry):
                     CONF_SUPPORT_SERVING_CELLS,
                     default=data.get(CONF_SUPPORT_SERVING_CELLS, False),
                 ): cv.boolean,
+                vol.Optional(
+                    CONF_PARENTAL_EXCLUDED_MACS,
+                    description={
+                        "suggested_value": data.get(CONF_PARENTAL_EXCLUDED_MACS, "")
+                    },
+                ): cv.string,
             },
             extra=vol.ALLOW_EXTRA
         )

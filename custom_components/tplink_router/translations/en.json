@@ -13,6 +13,9 @@
           "scan_pause": "Minutes before data fetching re-enables automatically (0 = never)",
           "offline_timeout": "Seconds a missing device stays 'home' before going offline (0 = immediate)",
           "verify_ssl": "Verify SSL for https connection"
+        },
+        "error": {
+          "invalid_mac": "Enter valid comma-separated MAC addresses."
         }
       },
       "custom": {
@@ -23,7 +26,11 @@
           "tracker_as_device": "Nest each tracked client under the router device (off by default; clients always get a device linked by MAC)",
           "support_mesh_clients": "Collect EasyMesh client ap_name/signal (extra HTTP request per mesh AP each poll)",
           "support_dhcp_reservations": "Include DHCP reservations sensor and add/delete services",
-          "support_serving_cells": "Include LTE serving cells sensors"
+          "support_serving_cells": "Include LTE serving cells sensors",
+          "parental_excluded_macs": "MAC addresses excluded from automatic Unknown profile assignment (comma-separated)"
+        },
+        "error": {
+          "invalid_mac": "Enter valid comma-separated MAC addresses."
         }
       }
     }
@@ -47,7 +54,8 @@
           "tracker_as_device": "Nest each tracked client under the router device (off by default; clients always get a device linked by MAC)",
           "support_mesh_clients": "Collect EasyMesh client ap_name/signal (extra HTTP request per mesh AP each poll)",
           "support_dhcp_reservations": "Include DHCP reservations sensor and add/delete services",
-          "support_serving_cells": "Include LTE serving cells sensors"
+          "support_serving_cells": "Include LTE serving cells sensors",
+          "parental_excluded_macs": "MAC addresses excluded from automatic Unknown profile assignment (comma-separated)"
         }
       }
     }

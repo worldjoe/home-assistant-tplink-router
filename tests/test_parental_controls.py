@@ -8,6 +8,7 @@ from tplinkrouterc6u import TplinkRouterSG
 from tplinkrouterc6u.client.c6u import TplinkRouter
 
 from custom_components.tplink_router.parental_controls import (
+    parse_excluded_macs,
     reconcile_unknown_devices,
     supports_unknown_profile,
 )
@@ -93,6 +94,23 @@ def test_assigns_only_online_unprofiled_devices_and_preserves_settings():
     }
     assert reconcile_unknown_devices(router) == 0
     assert len(router.writes) == 1
+
+
+def test_exclusions_ignore_address_format_and_preserve_existing_memberships():
+    router = ParentalRouter()
+    router.devices.append({"mac": "AA:BB:CC:DD:EE:05", "ownerId": -1, "online": True})
+    excluded = parse_excluded_macs("aa:bb:cc:dd:ee:02, aabb.ccdd.ee01, aabbccddee03")
+    assert reconcile_unknown_devices(router, excluded) == 1
+    assert json.loads(router.writes[0]["allDeviceMac"]) == [EXISTING, "AA-BB-CC-DD-EE-05"]
+    assert router.owners["ownerList"][1]["clientList"] == [{"mac": OTHER}]
+    assert reconcile_unknown_devices(router, excluded) == 0
+
+
+def test_excluding_all_candidates_skips_write_even_when_profile_full():
+    router = ParentalRouter()
+    router.owners["clientPerOwnerMax"] = 1
+    assert reconcile_unknown_devices(router, parse_excluded_macs("aabbccddee02")) == 0
+    assert not router.writes
 
 
 def test_full_profile_and_concurrent_changes_never_write():

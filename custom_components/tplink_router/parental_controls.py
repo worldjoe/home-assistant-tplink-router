@@ -9,6 +9,8 @@ from macaddress import EUI48
 from tplinkrouterc6u import AbstractRouter, TplinkRouterSG
 from tplinkrouterc6u.client.c6u import TplinkRequest, TplinkRouter, TplinkRouterJson
 
+from .utils import validate_mac_address
+
 _PATH = "admin/avira_parental_control?form=avira_pactrl"
 
 
@@ -65,7 +67,21 @@ def _profile_macs(profile: dict) -> list[str]:
     return [_mac(device["mac"]) for device in _list(profile["clientList"], "client list")]
 
 
-def reconcile_unknown_devices(router: AbstractRouter) -> int:
+def parse_excluded_macs(value: str) -> set[str]:
+    """Validate and normalize a comma-separated list of MAC addresses."""
+    if not value.strip():
+        return set()
+    result = set()
+    for item in value.split(","):
+        address = validate_mac_address(item)
+        digits = address.replace("-", "").replace(":", "").replace(".", "")
+        result.add("-".join(digits[i:i + 2] for i in range(0, 12, 2)).upper())
+    return result
+
+
+def reconcile_unknown_devices(
+    router: AbstractRouter, excluded_macs: set[str] | None = None
+) -> int:
     """Assign online, unprofiled clients without moving clients from other profiles."""
     owners = _request(router, {"operation": "getOwnerTotalData"})
     target, profiles = _profile(owners)
@@ -75,7 +91,7 @@ def reconcile_unknown_devices(router: AbstractRouter) -> int:
         _mac(device["mac"])
         for device in _list(devices["clientList"], "device list")
         if device["online"] is True and str(device["ownerId"]) == "-1"
-    } - assigned
+    } - assigned - (excluded_macs or set())
     if not candidates:
         return 0
 

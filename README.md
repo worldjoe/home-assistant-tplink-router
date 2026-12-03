@@ -117,6 +117,8 @@ On Archer BE900 routers using the supported LuCI clients, each poll assigns onli
 
 Create the `Unknown` profile and configure its restrictions first. These restrictions can block newly assigned devices, including the Home Assistant host. The router's profile capacity applies; errors, a missing profile, and unsupported bedtime modes are logged and retried on subsequent polls. Assignment pauses when router data fetching is paused. The router API replaces a profile's device list, so avoid editing profiles concurrently with integration polling.
 
+To keep selected devices out of automatic assignment, enter their MAC addresses as a comma-separated list under **MAC addresses excluded from automatic Unknown profile assignment** during setup or in the integration options. Colon, dash, dotted, and unseparated hexadecimal formats are accepted. Exclusions do not remove devices from existing profiles; remove them manually on the router if needed. The list is empty by default.
+
 ### Services
  - Send SMS message - Available only for MR LTE routers
  - Add DHCP Reservation (`tplink_router.add_reservation`) — available on c6u-family routers that implement `add_ipv4_reservation` (when enabled in options)

@@ -26,6 +26,7 @@ from .const import (
     CONF_SCAN_BACKOFF,
     CONF_SCAN_PAUSE,
     CONF_OFFLINE_TIMEOUT,
+    CONF_PARENTAL_EXCLUDED_MACS,
     DEFAULT_SCAN_RETRIES,
     DEFAULT_SCAN_BACKOFF,
     DEFAULT_SCAN_PAUSE,
@@ -41,6 +42,7 @@ from .coordinator import (
     supports_led_control,
 )
 from .utils import validate_ipv4_address, validate_mac_address, is_retryable_error
+from .parental_controls import parse_excluded_macs
 from homeassistant.helpers import device_registry
 
 
@@ -315,7 +317,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                                           mesh_ap_list=mesh_ap_list,
                                           led_status=led_status,
                                           access_control=access_control,
-                                          blocked_devices=blocked_devices)
+                                          blocked_devices=blocked_devices,
+                                          parental_excluded_macs=parse_excluded_macs(
+                                              entry.data.get(CONF_PARENTAL_EXCLUDED_MACS, "")
+                                          ))
 
     if sms_list is not None:
         coordinator._process_sms_list(sms_list)

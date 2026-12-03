@@ -86,6 +86,7 @@ def _bare_coordinator(**overrides):
     coord.hass = FakeHass()
     coord.router = router
     coord._unknown_profile_enabled = False
+    coord.parental_excluded_macs = set()
     coord.retries = 3
     coord.backoff_seconds = 0
     coord.scan_pause_minutes = DEFAULT_SCAN_PAUSE
@@ -552,6 +553,19 @@ def test_parental_assignment_failure_is_logged_and_retried_on_next_poll(caplog):
     assert reconcile.call_count == 2
     assert "profile full" in caplog.text
     assert coord.status == "STATUS_OK"
+
+
+def test_parental_assignment_receives_configured_exclusions():
+    router = FakeSG108ERouter()
+    router.authorize = Mock()
+    router.logout = Mock()
+    exclusions = {"AA-BB-CC-DD-EE-02"}
+    coord, _ = _bare_coordinator(
+        router=router, _unknown_profile_enabled=True, parental_excluded_macs=exclusions
+    )
+    with patch("custom_components.tplink_router.coordinator.reconcile_unknown_devices") as reconcile:
+        asyncio.run(coord._async_update_data())
+    reconcile.assert_called_once_with(router, exclusions)
 
 
 def test_coordinator_set_led_calls_api_without_updating_local_state():

@@ -131,7 +131,10 @@ def test_async_setup_entry_retries_when_client_init_fails():
 
 def test_async_setup_entry_reads_sg108e_led_successfully():
     hass = FakeHass()
-    entry = _entry(client_class="TPLinkSG108EClient")
+    entry = _entry(
+        client_class="TPLinkSG108EClient",
+        parental_excluded_macs="aa:bb:cc:dd:ee:02, aabb.ccdd.ee03",
+    )
     client = _sg108e_client(led_status=Mock(return_value=True))
 
     with patch.object(
@@ -154,6 +157,7 @@ def test_async_setup_entry_reads_sg108e_led_successfully():
     client.led_status.assert_called_once()
     coordinator = hass.data[DOMAIN][entry.entry_id]
     assert coordinator.led_status is True
+    assert coordinator.parental_excluded_macs == {"AA-BB-CC-DD-EE-02", "AA-BB-CC-DD-EE-03"}
 
 
 def test_async_setup_entry_led_failure_does_not_fail_setup(caplog):

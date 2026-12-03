@@ -10,6 +10,7 @@ from homeassistant.data_entry_flow import AbortFlow
 from custom_components.tplink_router.config_flow import ConfigFlow, OptionsFlow
 from custom_components.tplink_router.const import (
     CONF_CLIENT_CLASS,
+    CONF_PARENTAL_EXCLUDED_MACS,
     CONF_SUPPORT_DHCP_RESERVATIONS,
     CONF_SUPPORT_MESH_CLIENTS,
     CONF_SUPPORT_SERVING_CELLS,
@@ -172,3 +173,70 @@ def test_options_flow_reads_mesh_clients_default_from_entry_data():
     source = inspect.getsource(OptionsFlow.async_step_init)
     assert "data.get(CONF_SUPPORT_MESH_CLIENTS" in source
     assert "self.data_initial.get(CONF_SUPPORT_MESH_CLIENTS" not in source
+
+
+def test_exclusion_fields_and_validation_on_setup_and_options():
+    flow = _flow()
+    flow.data_initial = _user_input()
+    custom = asyncio.run(flow.async_step_custom())["data_schema"]
+    entry = Mock()
+    entry.data = {**_user_input(), CONF_PARENTAL_EXCLUDED_MACS: "aa:bb:cc:dd:ee:02"}
+    entry.options = {}
+    with patch("homeassistant.config_entries.report_usage"):
+        options_flow = OptionsFlow(entry)
+    options_flow.hass = FakeHass()
+    options_flow.hass.config_entries = Mock()
+    options_flow.hass.config_entries.async_get_known_entry.return_value = entry
+    options_flow.handler = "entry-1"
+    options = asyncio.run(options_flow.async_step_init())["data_schema"]
+
+    custom_input = {
+        CONF_SUPPORT_VPN: True,
+        CONF_SUPPORT_TRACKER: True,
+        CONF_TRACKER_AS_DEVICE: False,
+        CONF_SUPPORT_MESH_CLIENTS: False,
+        CONF_SUPPORT_DHCP_RESERVATIONS: True,
+        CONF_SUPPORT_SERVING_CELLS: False,
+    }
+    assert CONF_PARENTAL_EXCLUDED_MACS not in custom(custom_input)
+    assert CONF_PARENTAL_EXCLUDED_MACS not in options(_user_input())
+    options_key = next(
+        key for key in options.schema if key.schema == CONF_PARENTAL_EXCLUDED_MACS
+    )
+    assert options_key.description["suggested_value"] == "aa:bb:cc:dd:ee:02"
+    for schema, data in ((custom, custom_input), (options, _user_input())):
+        assert schema({**data, CONF_PARENTAL_EXCLUDED_MACS: ""})[CONF_PARENTAL_EXCLUDED_MACS] == ""
+        assert schema({**data, CONF_PARENTAL_EXCLUDED_MACS: "aabbccddee02, AA-BB-CC-DD-EE-03"})
+    for step, data in (
+        (flow.async_step_custom, custom_input),
+        (options_flow.async_step_init, _user_input()),
+    ):
+        result = asyncio.run(step({**data, CONF_PARENTAL_EXCLUDED_MACS: "aa:bb:cc:dd:ee:02, invalid"}))
+        assert result["type"] == "form"
+        assert result["errors"][CONF_PARENTAL_EXCLUDED_MACS] == "invalid_mac"
+        key = next(
+            key for key in result["data_schema"].schema
+            if key.schema == CONF_PARENTAL_EXCLUDED_MACS
+        )
+        assert key.description["suggested_value"] == "aa:bb:cc:dd:ee:02, invalid"
+
+    router = Mock()
+    options_flow.hass.async_add_executor_job = AsyncMock()
+    custom_result = asyncio.run(flow.async_step_custom({
+        **custom_input, CONF_PARENTAL_EXCLUDED_MACS: "aa:bb:cc:dd:ee:02"
+    }))
+    assert custom_result["data"][CONF_PARENTAL_EXCLUDED_MACS] == "aa:bb:cc:dd:ee:02"
+    with patch.object(
+        TPLinkRouterCoordinator, "get_client", new_callable=AsyncMock, return_value=router
+    ):
+        saved = asyncio.run(options_flow.async_step_init({
+            **_user_input(), CONF_PARENTAL_EXCLUDED_MACS: "aa:bb:cc:dd:ee:03"
+        }))
+        result = asyncio.run(options_flow.async_step_init(options(_user_input())))
+    assert saved["data"][CONF_PARENTAL_EXCLUDED_MACS] == "aa:bb:cc:dd:ee:03"
+    assert result["type"] == "create_entry"
+    assert CONF_PARENTAL_EXCLUDED_MACS not in result["data"]
+    assert options_flow.hass.config_entries.async_update_entry.call_args_list == [
+        ((entry,), {"data": saved["data"]}),
+        ((entry,), {"data": result["data"]}),
+    ]
